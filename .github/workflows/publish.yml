@@ -1,4 +1,4 @@
-name: Publish Logger image
+name: Release
 
 on:
   push:
