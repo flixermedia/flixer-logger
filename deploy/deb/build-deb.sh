@@ -14,7 +14,7 @@ trap 'rm -rf "$STAGE"' EXIT
 PKG_DIR="$STAGE/flixer-logger_${VERSION}_${ARCH}"
 mkdir -p "$PKG_DIR/DEBIAN" "$PKG_DIR/usr/local/bin" "$PKG_DIR/lib/systemd/system"
 
-(cd "$ROOT" && CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -ldflags="-s -w" -o "$PKG_DIR/usr/local/bin/flixer-logger" ./cmd/flixer-logger)
+(cd "$ROOT" && CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X github.com/flixermedia/flixer-logger/internal/httpapi.Version=${VERSION}" -o "$PKG_DIR/usr/local/bin/flixer-logger" ./cmd/flixer-logger)
 chmod 0755 "$PKG_DIR/usr/local/bin/flixer-logger"
 
 cat <<'EOF' >"$PKG_DIR/lib/systemd/system/flixer-logger.service"
