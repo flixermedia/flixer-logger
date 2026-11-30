@@ -20,7 +20,8 @@ chmod 0755 "$PKG_DIR/usr/local/bin/flixer-logger"
 cat <<'EOF' >"$PKG_DIR/lib/systemd/system/flixer-logger.service"
 [Unit]
 Description=Flixer Structured Log Collector
-After=network.target
+After=network.target flixer-secrets.service
+Wants=flixer-secrets.service
 
 [Service]
 Type=simple
