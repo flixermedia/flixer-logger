@@ -27,7 +27,7 @@ Type=simple
 User=flixer
 Group=flixer
 EnvironmentFile=-/etc/flixer/flixer.env
-ExecStart=/usr/local/bin/flixer-logger --data-dir /var/lib/flixer --listen 127.0.0.1:8098 --bootstrap-owner-file /run/flixer-secrets/logger/owner --tls-cert /var/lib/flixer/logs/logger/tls.crt --tls-key /var/lib/flixer/logs/logger/tls.key --checkpoint-dir /var/lib/flixer/logs/logger/checkpoints
+ExecStart=/usr/local/bin/flixer-logger --data-dir /var/lib/flixer --listen 127.0.0.1:8098 --bootstrap-owner-file /var/lib/flixer/logs/logger/owner --tls-cert /var/lib/flixer/logs/logger/tls.crt --tls-key /var/lib/flixer/logs/logger/tls.key --checkpoint-dir /var/lib/flixer/logs/logger/checkpoints
 Restart=always
 RestartSec=3
 
