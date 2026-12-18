@@ -44,7 +44,7 @@ func BenchmarkHTTPMixedBurst(b *testing.B) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	client := &http.Client{Timeout: 30 * time.Second}
-	stream, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/logs/stream", nil)
+	stream, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/v1/logs/stream", nil)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func BenchmarkHTTPMixedBurst(b *testing.B) {
 	go func() {
 		<-startSearch
 		for ctx.Err() == nil {
-			req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/api/logs/search", bytes.NewReader(searchBody))
+			req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/api/v1/logs/search", bytes.NewReader(searchBody))
 			if err != nil {
 				searchDone <- err
 				return
@@ -177,7 +177,7 @@ func BenchmarkHTTPMixedBurst(b *testing.B) {
 					cancel()
 					return
 				}
-				req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/api/logs/batch", bytes.NewReader(body))
+				req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/api/v1/logs", bytes.NewReader(body))
 				if err != nil {
 					failures <- err
 					cancel()

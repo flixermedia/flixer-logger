@@ -31,7 +31,7 @@ func TestLiveStreamClosesWhenCredentialIsReassigned(t *testing.T) {
 	}
 	server := httptest.NewServer(handler)
 	defer server.Close()
-	request, err := http.NewRequest(http.MethodGet, server.URL+"/api/logs/stream", nil)
+	request, err := http.NewRequest(http.MethodGet, server.URL+"/api/v1/logs/stream", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

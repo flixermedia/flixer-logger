@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -52,7 +51,7 @@ func TestStatusRequiresManageAndIsDeploymentScoped(t *testing.T) {
 		hasLatest   bool
 		subscribers float64
 	}{{a, 200, true, 1}, {b, 200, false, 0}, {q, 401, false, 0}} {
-		req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/status", nil)
 		req.Header.Set("Authorization", "Bearer "+tc.token)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
@@ -61,7 +60,7 @@ func TestStatusRequiresManageAndIsDeploymentScoped(t *testing.T) {
 		}
 		if tc.code == http.StatusOK {
 			var data map[string]any
-			if err := json.Unmarshal(rec.Body.Bytes(), &data); err != nil {
+			if err := decodeData(rec.Body.Bytes(), &data); err != nil {
 				t.Fatal(err)
 			}
 			if (data["last_ingested_at"] != nil) != tc.hasLatest || data["live_subscribers"] != tc.subscribers ||

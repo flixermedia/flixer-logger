@@ -45,7 +45,7 @@ func TestIngestionAndQueryIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/logs/batch", bytes.NewReader(body))
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/logs", bytes.NewReader(body))
 	request.Header.Set("Authorization", "Bearer "+ingest)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -62,7 +62,7 @@ func TestIngestionAndQueryIsolation(t *testing.T) {
 		{ingest, http.StatusUnauthorized, false},
 		{"", http.StatusUnauthorized, false},
 	} {
-		request = httptest.NewRequest(http.MethodGet, "/api/logs", nil)
+		request = httptest.NewRequest(http.MethodGet, "/api/v1/logs", nil)
 		if tc.token != "" {
 			request.Header.Set("Authorization", "Bearer "+tc.token)
 		}
@@ -101,13 +101,13 @@ func TestRejectsInvalidBatchesAndQueries(t *testing.T) {
 	for _, tc := range []struct {
 		method, path, body, token string
 	}{
-		{"POST", "/api/logs/batch", `{"events":[]}`, ingest},
-		{"POST", "/api/logs/batch", `{"events":[]} {}`, ingest},
-		{"POST", "/api/logs/batch", `{"events":[{}]}`, ingest},
-		{"POST", "/api/logs/batch", `{"events":[],"unexpected":true}`, ingest},
-		{"GET", "/api/logs?limit=1001", "", query},
-		{"GET", "/api/logs?field=unknown&value=x", "", query},
-		{"GET", "/api/logs?cursor=x", "", query},
+		{"POST", "/api/v1/logs", `{"events":[]}`, ingest},
+		{"POST", "/api/v1/logs", `{"events":[]} {}`, ingest},
+		{"POST", "/api/v1/logs", `{"events":[{}]}`, ingest},
+		{"POST", "/api/v1/logs", `{"events":[],"unexpected":true}`, ingest},
+		{"GET", "/api/v1/logs?limit=1001", "", query},
+		{"GET", "/api/v1/logs?field=unknown&value=x", "", query},
+		{"GET", "/api/v1/logs?cursor=x", "", query},
 	} {
 		request := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
 		request.Header.Set("Authorization", "Bearer "+tc.token)
@@ -117,4 +117,14 @@ func TestRejectsInvalidBatchesAndQueries(t *testing.T) {
 			t.Fatalf("%s %s: %d %s", tc.method, tc.path, response.Code, response.Body.String())
 		}
 	}
+}
+
+func decodeData(raw []byte, target any) error {
+	var env struct {
+		Data json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return err
+	}
+	return json.Unmarshal(env.Data, target)
 }

@@ -47,18 +47,18 @@ go test -race ./...
 
 ## API
 
-The machine-readable OpenAPI 3.1 contract is served at `GET /api/openapi.json` and stored at [`internal/httpapi/openapi.json`](internal/httpapi/openapi.json).
+The machine-readable OpenAPI 3.1 contract is served at `GET /api/v1/openapi.json` and stored at [`internal/httpapi/openapi.json`](internal/httpapi/openapi.json).
 
 | Route | Function |
 | --- | --- |
-| `GET /api/health/live`, `/ready` | Process liveness and Pebble index readiness. |
-| `GET /api/status` | Deployment ingestion/query stats (requires `manage`). |
-| `POST /api/logs/search` | Filtered, cursor-paginated historical log search. |
-| `GET /api/logs/trace/{trace_id}` | Trace-correlated event lookup. |
-| `GET /api/logs/stats`, `/sources`, `/errors` | Level, source, and grouped error analytics. |
-| `GET/PUT /api/logger/retention`, `/quota`, `/ingestion-policy` | Deployment retention, quota, and rate-limit policies. |
-| `GET/POST/DELETE /api/logger/credentials` | Issue, list, and revoke `ingest`/`query` credentials. |
-| `GET/PUT /api/owner/capacity-policy`, `GET /api/owner/capacity` | Global disk usage and ingestion guard (requires `owner`). |
+| `GET /healthz`, `/readyz` | Process liveness and Pebble index readiness. |
+| `GET /api/v1/status` | Deployment ingestion/query stats (requires `manage`). |
+| `POST /api/v1/logs/search` | Filtered, cursor-paginated historical log search. |
+| `GET /api/v1/logs/trace/{trace_id}` | Trace-correlated event lookup. |
+| `GET /api/v1/logs/stats`, `/sources`, `/errors` | Level, source, and grouped error analytics. |
+| `GET/PUT /api/v1/admin/retention`, `/quota`, `/ingestion-policy` | Deployment retention, quota, and rate-limit policies. |
+| `GET/POST/DELETE /api/v1/admin/credentials` | Issue, list, and revoke `ingest`/`query` credentials. |
+| `GET/PUT /api/v1/owner/capacity-policy`, `GET /api/v1/owner/capacity` | Global disk usage and ingestion guard (requires `owner`). |
 
 ## Backups
 

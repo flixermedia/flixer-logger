@@ -48,7 +48,7 @@ func TestCredentialRateIsEnforcedOverHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	send := func(token string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/api/logs/batch", bytes.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/logs", bytes.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+token)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)

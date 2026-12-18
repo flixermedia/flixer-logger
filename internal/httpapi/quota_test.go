@@ -41,13 +41,13 @@ func TestQuotaManagementAndIngestionIsolation(t *testing.T) {
 		handler.ServeHTTP(rec, req)
 		return rec
 	}
-	if rec := send(http.MethodPut, "/api/logger/quota", ingest, []byte(`{"max_bytes":1}`)); rec.Code != http.StatusUnauthorized {
+	if rec := send(http.MethodPut, "/api/v1/admin/quota", ingest, []byte(`{"max_bytes":1}`)); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("ingest token managed quota: %d", rec.Code)
 	}
-	if rec := send(http.MethodPut, "/api/logger/quota", manager, []byte(`{}`)); rec.Code != http.StatusBadRequest {
+	if rec := send(http.MethodPut, "/api/v1/admin/quota", manager, []byte(`{}`)); rec.Code != http.StatusBadRequest {
 		t.Fatalf("missing quota: %d", rec.Code)
 	}
-	if rec := send(http.MethodPut, "/api/logger/quota", manager, []byte(`{"max_bytes":1}`)); rec.Code != http.StatusOK {
+	if rec := send(http.MethodPut, "/api/v1/admin/quota", manager, []byte(`{"max_bytes":1}`)); rec.Code != http.StatusOK {
 		t.Fatalf("set quota: %d %s", rec.Code, rec.Body.String())
 	}
 	event := store.Event{SchemaVersion: 1, EventID: "one", Time: time.Now(), Level: "info", InstanceID: "node", App: "api", Message: "ready"}
@@ -55,24 +55,24 @@ func TestQuotaManagementAndIngestionIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec := send(http.MethodPost, "/api/logs/batch", ingest, body); rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+	if rec := send(http.MethodPost, "/api/v1/logs", ingest, body); rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
 		t.Fatalf("quota rejection: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := send(http.MethodPost, "/api/logs/batch", other, body); rec.Code != http.StatusOK {
+	if rec := send(http.MethodPost, "/api/v1/logs", other, body); rec.Code != http.StatusOK {
 		t.Fatalf("other deployment: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := send(http.MethodPut, "/api/logger/quota", manager, []byte(`{"max_bytes":0}`)); rec.Code != http.StatusOK {
+	if rec := send(http.MethodPut, "/api/v1/admin/quota", manager, []byte(`{"max_bytes":0}`)); rec.Code != http.StatusOK {
 		t.Fatalf("disable quota: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := send(http.MethodPost, "/api/logs/batch", ingest, body); rec.Code != http.StatusOK {
+	if rec := send(http.MethodPost, "/api/v1/logs", ingest, body); rec.Code != http.StatusOK {
 		t.Fatalf("ingest after disabling quota: %d %s", rec.Code, rec.Body.String())
 	}
-	rec := send(http.MethodGet, "/api/logger/quota", manager, nil)
+	rec := send(http.MethodGet, "/api/v1/admin/quota", manager, nil)
 	var result struct {
 		MaxBytes  uint64 `json:"max_bytes"`
 		UsedBytes uint64 `json:"used_bytes"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil || rec.Code != http.StatusOK || result.MaxBytes != 0 || result.UsedBytes == 0 {
+	if err := decodeData(rec.Body.Bytes(), &result); err != nil || rec.Code != http.StatusOK || result.MaxBytes != 0 || result.UsedBytes == 0 {
 		t.Fatalf("quota read: %d %s %v", rec.Code, rec.Body.String(), err)
 	}
 }

@@ -45,7 +45,7 @@ func TestSearchTaskQueueHTTP(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request := httptest.NewRequest(http.MethodPost, "/api/logs/search", bytes.NewReader(data))
+		request := httptest.NewRequest(http.MethodPost, "/api/v1/logs/search", bytes.NewReader(data))
 		request.Header.Set("Authorization", "Bearer "+token)
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)
@@ -55,7 +55,7 @@ func TestSearchTaskQueueHTTP(t *testing.T) {
 	var result struct {
 		Events []store.Event `json:"events"`
 	}
-	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+	if err := decodeData(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
 	if response.Code != http.StatusOK || len(result.Events) != 1 || result.Events[0].EventID != "scan" {

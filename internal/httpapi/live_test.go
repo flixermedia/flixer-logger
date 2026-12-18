@@ -277,7 +277,7 @@ func TestLiveFiltersApplyToReplay(t *testing.T) {
 	}
 	server := httptest.NewServer(handler)
 	defer server.Close()
-	req, err := http.NewRequest(http.MethodGet, server.URL+"/api/logs/stream?task=match&task_queue=scan", nil)
+	req, err := http.NewRequest(http.MethodGet, server.URL+"/api/v1/logs/stream?task=match&task_queue=scan", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +325,7 @@ func TestLiveStreamReceivesMaximumIngestBatch(t *testing.T) {
 	server := httptest.NewServer(handler)
 	defer server.Close()
 	client := &http.Client{Timeout: 30 * time.Second}
-	stream, err := http.NewRequest(http.MethodGet, server.URL+"/api/logs/stream", nil)
+	stream, err := http.NewRequest(http.MethodGet, server.URL+"/api/v1/logs/stream", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,7 +347,7 @@ func TestLiveStreamReceivesMaximumIngestBatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := http.NewRequest(http.MethodPost, server.URL+"/api/logs/batch", bytes.NewReader(body))
+	request, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/logs", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -425,7 +425,7 @@ func TestLiveReplayUnderConcurrentIngestion(t *testing.T) {
 				done <- err
 				return
 			}
-			req, err := http.NewRequest(http.MethodPost, server.URL+"/api/logs/batch", bytes.NewReader(body))
+			req, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/logs", bytes.NewReader(body))
 			if err != nil {
 				done <- err
 				return
@@ -445,7 +445,7 @@ func TestLiveReplayUnderConcurrentIngestion(t *testing.T) {
 		}
 		done <- nil
 	}()
-	req, err := http.NewRequest(http.MethodGet, server.URL+"/api/logs/stream", nil)
+	req, err := http.NewRequest(http.MethodGet, server.URL+"/api/v1/logs/stream", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -498,11 +498,11 @@ func TestLiveStreamRejectsUnauthorizedAndInvalidReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	unauthorized := httptest.NewRecorder()
-	handler.ServeHTTP(unauthorized, httptest.NewRequest(http.MethodGet, "/api/logs/stream", nil))
+	handler.ServeHTTP(unauthorized, httptest.NewRequest(http.MethodGet, "/api/v1/logs/stream", nil))
 	if unauthorized.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthorized stream status: %d", unauthorized.Code)
 	}
-	resume := httptest.NewRequest(http.MethodGet, "/api/logs/stream", nil)
+	resume := httptest.NewRequest(http.MethodGet, "/api/v1/logs/stream", nil)
 	resume.Header.Set("Authorization", "Bearer "+token)
 	resume.Header.Set("Last-Event-ID", "old-event")
 	response := httptest.NewRecorder()
@@ -510,7 +510,7 @@ func TestLiveStreamRejectsUnauthorizedAndInvalidReplay(t *testing.T) {
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("invalid replay status: %d", response.Code)
 	}
-	invalid := httptest.NewRequest(http.MethodGet, "/api/logs/stream?app=a&app=b", nil)
+	invalid := httptest.NewRequest(http.MethodGet, "/api/v1/logs/stream?app=a&app=b", nil)
 	invalid.Header.Set("Authorization", "Bearer "+token)
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, invalid)
@@ -522,7 +522,7 @@ func TestLiveStreamRejectsUnauthorizedAndInvalidReplay(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	limited := httptest.NewRequest(http.MethodGet, "/api/logs/stream", nil)
+	limited := httptest.NewRequest(http.MethodGet, "/api/v1/logs/stream", nil)
 	limited.Header.Set("Authorization", "Bearer "+token)
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, limited)
@@ -559,7 +559,7 @@ func TestLiveReplayAndTransition(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req, err := http.NewRequest(http.MethodPost, server.URL+"/api/logs/batch", bytes.NewReader(body))
+		req, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/logs", bytes.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -580,7 +580,7 @@ func TestLiveReplayAndTransition(t *testing.T) {
 	}
 	cursor := store.LiveCursor(recent[0])
 	post("two")
-	req, err := http.NewRequest(http.MethodGet, server.URL+"/api/logs/stream", nil)
+	req, err := http.NewRequest(http.MethodGet, server.URL+"/api/v1/logs/stream", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -622,7 +622,7 @@ func TestLiveReplayAndTransition(t *testing.T) {
 	if _, err := storage.DeleteBefore("a", time.Now().Add(time.Minute), 10); err != nil {
 		t.Fatal(err)
 	}
-	req, err = http.NewRequest(http.MethodGet, server.URL+"/api/logs/stream", nil)
+	req, err = http.NewRequest(http.MethodGet, server.URL+"/api/v1/logs/stream", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -660,7 +660,7 @@ func TestLiveStreamOnlySendsCommittedNewEvents(t *testing.T) {
 	server := httptest.NewServer(handler)
 	defer server.Close()
 	client := &http.Client{Timeout: 5 * time.Second}
-	request, err := http.NewRequest(http.MethodGet, server.URL+"/api/logs/stream", nil)
+	request, err := http.NewRequest(http.MethodGet, server.URL+"/api/v1/logs/stream", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -681,7 +681,7 @@ func TestLiveStreamOnlySendsCommittedNewEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		req, err := http.NewRequest(http.MethodPost, server.URL+"/api/logs/batch", bytes.NewReader(body))
+		req, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/logs", bytes.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}

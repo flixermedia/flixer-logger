@@ -44,16 +44,16 @@ func TestServiceCredentialEnforcesApplicationAcrossRestart(t *testing.T) {
 		fmt.Sprintf(`{"scope":"query","app":"flixer-indexer","expires_at":%q}`, expiry),
 		fmt.Sprintf(`{"scope":"ingest","app":"../bad","expires_at":%q}`, expiry),
 	} {
-		if response := send("POST", "/api/logger/credentials", manager, invalid); response.Code != http.StatusBadRequest {
+		if response := send("POST", "/api/v1/admin/credentials", manager, invalid); response.Code != http.StatusBadRequest {
 			t.Fatalf("invalid restriction accepted: %d %s", response.Code, response.Body.String())
 		}
 	}
-	response := send("POST", "/api/logger/credentials", manager, fmt.Sprintf(`{"scope":"ingest","app":"flixer-indexer","expires_at":%q}`, expiry))
+	response := send("POST", "/api/v1/admin/credentials", manager, fmt.Sprintf(`{"scope":"ingest","app":"flixer-indexer","expires_at":%q}`, expiry))
 	var issued struct {
 		Credential credentialInfo `json:"credential"`
 		Token      string         `json:"token"`
 	}
-	if err := json.Unmarshal(response.Body.Bytes(), &issued); err != nil || response.Code != http.StatusCreated || issued.Credential.App != "flixer-indexer" {
+	if err := decodeData(response.Body.Bytes(), &issued); err != nil || response.Code != http.StatusCreated || issued.Credential.App != "flixer-indexer" {
 		t.Fatalf("issue credential: %d %s %v", response.Code, response.Body.String(), err)
 	}
 	event := store.Event{SchemaVersion: 1, EventID: "good", Time: time.Now(), Level: "info", InstanceID: "node", App: "flixer-indexer", Message: "ready"}
@@ -66,13 +66,13 @@ func TestServiceCredentialEnforcesApplicationAcrossRestart(t *testing.T) {
 		}
 		return string(data)
 	}
-	if response := send("POST", "/api/logs/batch", issued.Token, batch(event, wrong)); response.Code != http.StatusForbidden {
+	if response := send("POST", "/api/v1/logs", issued.Token, batch(event, wrong)); response.Code != http.StatusForbidden {
 		t.Fatalf("mixed application batch accepted: %d %s", response.Code, response.Body.String())
 	}
 	if events, err := storage.Recent("a", 10); err != nil || len(events) != 0 {
 		t.Fatalf("rejected batch stored events: %+v %v", events, err)
 	}
-	if response := send("POST", "/api/logs/batch", issued.Token, batch(event)); response.Code != http.StatusOK {
+	if response := send("POST", "/api/v1/logs", issued.Token, batch(event)); response.Code != http.StatusOK {
 		t.Fatalf("authorized application rejected: %d %s", response.Code, response.Body.String())
 	}
 	if err := storage.Close(); err != nil {
@@ -91,10 +91,10 @@ func TestServiceCredentialEnforcesApplicationAcrossRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response := send("POST", "/api/logs/batch", issued.Token, batch(wrong)); response.Code != http.StatusForbidden {
+	if response := send("POST", "/api/v1/logs", issued.Token, batch(wrong)); response.Code != http.StatusForbidden {
 		t.Fatalf("restriction lost after restart: %d %s", response.Code, response.Body.String())
 	}
-	if response := send("GET", "/api/logger/credentials", manager, ""); !strings.Contains(response.Body.String(), `"app":"flixer-indexer"`) {
+	if response := send("GET", "/api/v1/admin/credentials", manager, ""); !strings.Contains(response.Body.String(), `"app":"flixer-indexer"`) {
 		t.Fatalf("restriction missing from credential metadata: %s", response.Body.String())
 	}
 }

@@ -50,7 +50,7 @@ func TestSearchEndpointAuthorizationAndFiltering(t *testing.T) {
 		{other, http.StatusOK, false},
 		{"", http.StatusUnauthorized, false},
 	} {
-		req := httptest.NewRequest(http.MethodPost, "/api/logs/search", bytes.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/logs/search", bytes.NewReader(body))
 		if tc.token != "" {
 			req.Header.Set("Authorization", "Bearer "+tc.token)
 		}
@@ -60,7 +60,7 @@ func TestSearchEndpointAuthorizationAndFiltering(t *testing.T) {
 			t.Fatalf("unexpected search response: %d %s", rec.Code, rec.Body.String())
 		}
 	}
-	req := httptest.NewRequest(http.MethodPost, "/api/logs/search", strings.NewReader(`{"unexpected":true}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/logs/search", strings.NewReader(`{"unexpected":true}`))
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)

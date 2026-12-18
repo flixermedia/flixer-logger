@@ -63,11 +63,12 @@ type Event struct {
 
 // Store serializes writes so checking deduplication and committing a batch is atomic.
 type Store struct {
-	db             *pebble.DB
-	path           string
-	capacityPolicy CapacityPolicy
-	mu             sync.Mutex
-	lastIngestNS   int64
+	db               *pebble.DB
+	path             string
+	capacityPolicy   CapacityPolicy
+	autoTrimMaxBytes uint64
+	mu               sync.Mutex
+	lastIngestNS     int64
 }
 
 func Open(dataDir string) (*Store, error) {
@@ -387,6 +388,9 @@ func (s *Store) PutBatchEvents(deployment string, events []Event) ([]Event, erro
 		if len(encoded[i]) > maxEventSize {
 			return nil, fmt.Errorf("%w: event %d exceeds size limit", ErrInvalidInput, i)
 		}
+	}
+	if err := s.autoTrimLocked(deployment); err != nil {
+		return nil, fmt.Errorf("auto-trim logs: %w", err)
 	}
 	batch := s.db.NewBatch()
 	defer batch.Close()

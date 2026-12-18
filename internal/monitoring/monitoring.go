@@ -23,7 +23,7 @@ type config struct {
 // Load waits for the API without blocking logger startup. Settings are applied
 // once, like the other Flixer services, and changes take effect after restart.
 func Load(ctx context.Context, baseURL, environment string, client *http.Client, interval time.Duration) {
-	endpoint := strings.TrimRight(baseURL, "/") + "/api/sentry/config/logger"
+	endpoint := strings.TrimRight(baseURL, "/") + "/api/v1/sentry/config/logger"
 	for {
 		cfg, err := fetch(ctx, client, endpoint)
 		if err == nil {

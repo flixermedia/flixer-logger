@@ -26,7 +26,7 @@ func TestOpenAPIContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/openapi.json", nil))
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/openapi.json", nil))
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/json" || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("contract response: %d %v", rec.Code, rec.Header())
 	}
@@ -42,15 +42,15 @@ func TestOpenAPIContract(t *testing.T) {
 		t.Fatal("contract paths missing")
 	}
 	expected := map[string][]string{
-		"/api/openapi.json": {"get"}, "/api/health/live": {"get"}, "/api/health/ready": {"get"},
-		"/api/status": {"get"}, "/api/owner/capacity": {"get"}, "/api/owner/capacity-policy": {"get", "put"}, "/api/logs": {"get"}, "/api/logs/batch": {"post"},
-		"/api/owner/credentials": {"get", "post"}, "/api/owner/credentials/{id}": {"delete"},
-		"/api/owner/pairings": {"get", "post"}, "/api/owner/pairings/{id}": {"delete"}, "/api/logger/pairings/redeem": {"post"},
-		"/api/logs/search": {"post"}, "/api/logs/clear": {"post"}, "/api/logs/trace/{trace_id}": {"get"},
-		"/api/logs/stats": {"get"}, "/api/logs/sources": {"get"}, "/api/logs/errors": {"get"}, "/api/logs/stream": {"get"},
-		"/api/logger/retention": {"get", "put"}, "/api/logger/ingestion-policy": {"get", "put"},
-		"/api/logger/quota": {"get", "put"}, "/api/logger/credentials": {"get", "post"},
-		"/api/logger/credentials/{id}": {"delete"},
+		"/api/v1/openapi.json": {"get"}, "/healthz": {"get"}, "/readyz": {"get"},
+		"/api/v1/status": {"get"}, "/api/v1/owner/capacity": {"get"}, "/api/v1/owner/capacity-policy": {"get", "put"}, "/api/v1/logs": {"get", "post", "delete"},
+		"/api/v1/owner/credentials": {"get", "post"}, "/api/v1/owner/credentials/{id}": {"delete"},
+		"/api/v1/owner/pairings": {"get", "post"}, "/api/v1/owner/pairings/{id}": {"delete"}, "/api/v1/pairings/redeem": {"post"},
+		"/api/v1/logs/search": {"post"}, "/api/v1/logs/traces/{trace_id}": {"get"},
+		"/api/v1/logs/stats": {"get"}, "/api/v1/logs/sources": {"get"}, "/api/v1/logs/errors": {"get"}, "/api/v1/logs/stream": {"get"},
+		"/api/v1/admin/retention": {"get", "put"}, "/api/v1/admin/ingestion-policy": {"get", "put"},
+		"/api/v1/admin/quota": {"get", "put"}, "/api/v1/admin/credentials": {"get", "post"},
+		"/api/v1/admin/credentials/{id}": {"delete"},
 	}
 	if len(paths) != len(expected) {
 		t.Fatalf("unexpected path count: %d", len(paths))

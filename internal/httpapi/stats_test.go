@@ -47,7 +47,7 @@ func TestStatsIsolationAndBounds(t *testing.T) {
 		{other, http.StatusOK, false},
 		{"", http.StatusUnauthorized, false},
 	} {
-		req := httptest.NewRequest(http.MethodGet, "/api/logs/stats?"+params.Encode(), nil)
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/logs/stats?"+params.Encode(), nil)
 		if tc.token != "" {
 			req.Header.Set("Authorization", "Bearer "+tc.token)
 		}
@@ -58,7 +58,7 @@ func TestStatsIsolationAndBounds(t *testing.T) {
 		}
 	}
 	params.Set("start", now.Format(time.RFC3339Nano))
-	req := httptest.NewRequest(http.MethodGet, "/api/logs/stats?"+params.Encode(), nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/logs/stats?"+params.Encode(), nil)
 	req.Header.Set("Authorization", "Bearer "+query)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -85,7 +85,7 @@ func TestIngestionOverloadIsExplicit(t *testing.T) {
 	for range cap(handler.ingests) {
 		handler.ingests <- struct{}{}
 	}
-	req := httptest.NewRequest(http.MethodPost, "/api/logs/batch", strings.NewReader(`{"events":[]}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/logs", strings.NewReader(`{"events":[]}`))
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)

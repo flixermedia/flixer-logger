@@ -61,7 +61,7 @@ jobs:
               --bootstrap-owner-file /run/flixer-logger/owner
             ready=false
             for attempt in {1..30}; do
-              if docker exec "$name" wget -q -O /dev/null http://127.0.0.1:8098/api/health/ready; then
+              if docker exec "$name" wget -q -O /dev/null http://127.0.0.1:8098/healthz; then
                 ready=true
                 break
               fi

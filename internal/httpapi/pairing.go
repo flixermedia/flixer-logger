@@ -94,7 +94,7 @@ func (h *Handler) revokePairing(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid deployment")
 		return
 	}
-	id := strings.TrimPrefix(r.URL.Path, "/api/owner/pairings/")
+	id := strings.TrimPrefix(r.URL.Path, "/api/v1/owner/pairings/")
 	if err := h.registry.RevokePairing(values[0], id); err != nil {
 		if errors.Is(err, registry.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "pairing not found")

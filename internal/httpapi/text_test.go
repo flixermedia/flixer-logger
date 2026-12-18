@@ -44,7 +44,7 @@ func TestTextIndexUsesRedactedMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/logs/batch", bytes.NewReader(body))
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/logs", bytes.NewReader(body))
 	request.Header.Set("Authorization", "Bearer "+ingest)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -62,7 +62,7 @@ func TestTextIndexUsesRedactedMessage(t *testing.T) {
 		{other, "playback", false},
 		{other, longToken, false},
 	} {
-		request = httptest.NewRequest(http.MethodGet, "/api/logs?field=text&value="+tc.term, nil)
+		request = httptest.NewRequest(http.MethodGet, "/api/v1/logs?field=text&value="+tc.term, nil)
 		request.Header.Set("Authorization", "Bearer "+tc.token)
 		response = httptest.NewRecorder()
 		handler.ServeHTTP(response, request)

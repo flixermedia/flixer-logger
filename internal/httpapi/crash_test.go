@@ -91,7 +91,7 @@ func TestAcknowledgedIngestionSurvivesProcessCrash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+address+"/api/logs/batch", bytes.NewReader(payload))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+address+"/api/v1/logs", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,11 +101,13 @@ func TestAcknowledgedIngestionSurvivesProcessCrash(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ack struct {
-		Accepted int `json:"accepted"`
+		Data struct {
+			Accepted int `json:"accepted"`
+		} `json:"data"`
 	}
 	decodeErr := json.NewDecoder(response.Body).Decode(&ack)
 	closeErr := response.Body.Close()
-	if decodeErr != nil || closeErr != nil || response.StatusCode != http.StatusOK || ack.Accepted != 1 {
+	if decodeErr != nil || closeErr != nil || response.StatusCode != http.StatusOK || ack.Data.Accepted != 1 {
 		t.Fatalf("ingest not acknowledged: status=%d ack=%+v decode=%v close=%v", response.StatusCode, ack, decodeErr, closeErr)
 	}
 	if err := cmd.Process.Kill(); err != nil {

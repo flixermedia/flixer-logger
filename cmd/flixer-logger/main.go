@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -99,6 +100,7 @@ func run(ctx context.Context, args []string) error {
 	certPath := flags.String("tls-cert", "", "TLS certificate path")
 	keyPath := flags.String("tls-key", "", "TLS private key path")
 	checkpointDir := flags.String("checkpoint-dir", "", "owner-only directory for SIGUSR1 checkpoints")
+	maxBytes := flags.Uint64("max-bytes", 512<<20, "automatic Pebble log size limit in bytes (0 disables; overridden by FLIXER_LOGGER_MAX_BYTES)")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -136,6 +138,15 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	defer storage.Close()
+	resolvedMaxBytes := *maxBytes
+	if raw := os.Getenv("FLIXER_LOGGER_MAX_BYTES"); raw != "" {
+		parsed, err := strconv.ParseUint(raw, 10, 64)
+		if err != nil {
+			return fmt.Errorf("invalid FLIXER_LOGGER_MAX_BYTES: %w", err)
+		}
+		resolvedMaxBytes = parsed
+	}
+	storage.SetAutoTrimLimit(resolvedMaxBytes)
 	credentials, err := registry.New(storage, bootstrap)
 	if err != nil {
 		return fmt.Errorf("initialize credential registry: %w", err)

@@ -3,7 +3,6 @@ package httpapi
 import (
 	"bytes"
 	"crypto/sha256"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -48,35 +47,35 @@ func TestOwnerCapacityDoesNotGrantTenantAccess(t *testing.T) {
 			return response
 		}
 		policy := `{"max_database_bytes":1,"min_free_bytes":0}`
-		if response := send(http.MethodPut, "/api/owner/capacity-policy", manage, policy); response.Code != 401 {
+		if response := send(http.MethodPut, "/api/v1/owner/capacity-policy", manage, policy); response.Code != 401 {
 			t.Fatalf("tenant updated owner policy: %d", response.Code)
 		}
 		for _, invalid := range []string{
 			`{"max_database_bytes":1}`, `{"max_database_bytes":-1,"min_free_bytes":0}`,
 			`{"max_database_bytes":1125899906842625,"min_free_bytes":0}`, `{"max_database_bytes":1,"min_free_bytes":0,"other":true}`,
 		} {
-			if response := send(http.MethodPut, "/api/owner/capacity-policy", owner, invalid); response.Code != 400 {
+			if response := send(http.MethodPut, "/api/v1/owner/capacity-policy", owner, invalid); response.Code != 400 {
 				t.Fatalf("invalid policy accepted: %d", response.Code)
 			}
 		}
-		if response := send(http.MethodPut, "/api/owner/capacity-policy", owner, policy); response.Code != 200 {
+		if response := send(http.MethodPut, "/api/v1/owner/capacity-policy", owner, policy); response.Code != 200 {
 			t.Fatalf("policy update failed: %d %s", response.Code, response.Body.String())
 		}
-		if response := send(http.MethodGet, "/api/owner/capacity-policy", owner, ""); response.Code != 200 || !strings.Contains(response.Body.String(), `"max_database_bytes":1`) {
+		if response := send(http.MethodGet, "/api/v1/owner/capacity-policy", owner, ""); response.Code != 200 || !strings.Contains(response.Body.String(), `"max_database_bytes":1`) {
 			t.Fatalf("policy read failed: %d %s", response.Code, response.Body.String())
 		}
 		event := `{"events":[{"schema_version":1,"event_id":"one","time":"2026-01-01T00:00:00Z","level":"info","instance_id":"node","app":"flixer","message":"ready"}]}`
-		response := send(http.MethodPost, "/api/logs/batch", ingest, event)
+		response := send(http.MethodPost, "/api/v1/logs", ingest, event)
 		if response.Code != 503 || response.Header().Get("Retry-After") == "" {
 			t.Fatalf("capacity rejection failed: %d %s", response.Code, response.Body.String())
 		}
-		if response := send(http.MethodGet, "/api/logs", query, ""); response.Code != 200 || strings.Contains(response.Body.String(), `"event_id"`) {
+		if response := send(http.MethodGet, "/api/v1/logs", query, ""); response.Code != 200 || strings.Contains(response.Body.String(), `"event_id"`) {
 			t.Fatalf("rejected event stored: %d %s", response.Code, response.Body.String())
 		}
-		if response := send(http.MethodPut, "/api/owner/capacity-policy", owner, `{"max_database_bytes":0,"min_free_bytes":0}`); response.Code != 200 {
+		if response := send(http.MethodPut, "/api/v1/owner/capacity-policy", owner, `{"max_database_bytes":0,"min_free_bytes":0}`); response.Code != 200 {
 			t.Fatalf("policy disable failed: %d", response.Code)
 		}
-		if response := send(http.MethodPost, "/api/logs/batch", ingest, event); response.Code != 200 {
+		if response := send(http.MethodPost, "/api/v1/logs", ingest, event); response.Code != 200 {
 			t.Fatalf("ingest did not recover: %d %s", response.Code, response.Body.String())
 		}
 	})
@@ -100,13 +99,13 @@ func TestOwnerCapacityDoesNotGrantTenantAccess(t *testing.T) {
 		path  string
 		code  int
 	}{
-		{owner, "/api/owner/capacity", 200},
-		{manage, "/api/owner/capacity", 401},
-		{query, "/api/owner/capacity", 401},
-		{ingest, "/api/owner/capacity", 401},
-		{"", "/api/owner/capacity", 401},
-		{owner, "/api/status", 401},
-		{owner, "/api/logs", 401},
+		{owner, "/api/v1/owner/capacity", 200},
+		{manage, "/api/v1/owner/capacity", 401},
+		{query, "/api/v1/owner/capacity", 401},
+		{ingest, "/api/v1/owner/capacity", 401},
+		{"", "/api/v1/owner/capacity", 401},
+		{owner, "/api/v1/status", 401},
+		{owner, "/api/v1/logs", 401},
 	} {
 		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
 		req.Header.Set("Authorization", "Bearer "+tc.token)
@@ -117,7 +116,7 @@ func TestOwnerCapacityDoesNotGrantTenantAccess(t *testing.T) {
 		}
 		if tc.code == 200 {
 			var capacity store.Capacity
-			if err := json.Unmarshal(rec.Body.Bytes(), &capacity); err != nil || capacity.FilesystemTotalBytes == 0 ||
+			if err := decodeData(rec.Body.Bytes(), &capacity); err != nil || capacity.FilesystemTotalBytes == 0 ||
 				capacity.FilesystemAvailableBytes > capacity.FilesystemTotalBytes || capacity.DatabaseBytes == 0 {
 				t.Fatalf("invalid owner capacity: %+v %v", capacity, err)
 			}

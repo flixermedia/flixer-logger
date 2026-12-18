@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,11 +10,11 @@ import (
 func TestLiveHealthIncludesVersion(t *testing.T) {
 	handler := &Handler{}
 	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/health/live", nil))
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 	var body struct {
 		Version string `json:"version"`
 	}
-	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+	if err := decodeData(recorder.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
 	if recorder.Code != http.StatusOK || body.Version != strings.TrimSpace(sourceVersion)+"-dev" {
@@ -28,11 +27,11 @@ func TestLiveHealthIncludesReleaseVersion(t *testing.T) {
 	Version = "1.2.3"
 	defer func() { Version = previous }()
 	recorder := httptest.NewRecorder()
-	(&Handler{}).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/health/live", nil))
+	(&Handler{}).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 	var body struct {
 		Version string `json:"version"`
 	}
-	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+	if err := decodeData(recorder.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
 	if recorder.Code != http.StatusOK || body.Version != "1.2.3" {

@@ -44,7 +44,7 @@ func TestIngestionSchemaNegotiation(t *testing.T) {
 		{nil, http.StatusOK},
 		{[]string{"1"}, http.StatusOK},
 	} {
-		req := httptest.NewRequest(http.MethodPost, "/api/logs/batch", bytes.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/logs", bytes.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+token)
 		for _, version := range test.versions {
 			req.Header.Add(schemaHeader, version)

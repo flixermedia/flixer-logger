@@ -59,7 +59,7 @@ func TestSIGHUPReloadRevokesCredential(t *testing.T) {
 		t.Helper()
 		deadline := time.Now().Add(5 * time.Second)
 		for time.Now().Before(deadline) {
-			req, err := http.NewRequest(http.MethodGet, "http://"+address+"/api/logs", nil)
+			req, err := http.NewRequest(http.MethodGet, "http://"+address+"/api/v1/logs", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -124,7 +124,7 @@ func New(config Config) (*Exporter, error) {
 		config.CircuitCooldown < time.Millisecond || config.CircuitCooldown > time.Hour || config.OnError == nil {
 		return nil, errors.New("invalid exporter configuration")
 	}
-	u.Path = "/api/logs/batch"
+	u.Path = "/api/v1/logs"
 	config.Endpoint = u.String()
 	token := config.Token
 	config.Token = ""
@@ -373,9 +373,11 @@ func (e *Exporter) send(batch [][]byte) error {
 				err = fmt.Errorf("close batch response: %w", closeErr)
 			case resp.StatusCode >= 200 && resp.StatusCode < 300:
 				var ack struct {
-					Accepted int `json:"accepted"`
+					Data struct {
+						Accepted int `json:"accepted"`
+					} `json:"data"`
 				}
-				if len(responseBody) > 4096 || json.Unmarshal(responseBody, &ack) != nil || ack.Accepted != len(batch) {
+				if len(responseBody) > 4096 || json.Unmarshal(responseBody, &ack) != nil || ack.Data.Accepted != len(batch) {
 					err = errors.New("invalid logger batch acknowledgement")
 				} else {
 					return nil

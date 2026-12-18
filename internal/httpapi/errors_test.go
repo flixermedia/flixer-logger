@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -35,7 +34,7 @@ func TestErrorGroupsEndpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	params := url.Values{"start": {now.Add(-time.Minute).Format(time.RFC3339Nano)}, "end": {now.Add(time.Minute).Format(time.RFC3339Nano)}}
-	path := "/api/logs/errors?" + params.Encode()
+	path := "/api/v1/logs/errors?" + params.Encode()
 	for _, tc := range []struct {
 		token  string
 		status int
@@ -56,7 +55,7 @@ func TestErrorGroupsEndpoint(t *testing.T) {
 			var result struct {
 				Groups []store.ErrorGroup `json:"groups"`
 			}
-			if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil || len(result.Groups) != 1 || result.Groups[0].Count != 1 {
+			if err := decodeData(rec.Body.Bytes(), &result); err != nil || len(result.Groups) != 1 || result.Groups[0].Count != 1 {
 				t.Fatalf("unexpected groups: %+v %v", result, err)
 			}
 		}
