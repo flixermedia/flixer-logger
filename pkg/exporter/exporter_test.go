@@ -29,7 +29,7 @@ func TestRetryPreservesIDsAndFlushes(t *testing.T) {
 	var mu sync.Mutex
 	var requests [][]Event
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/logs/batch" || r.Header.Get("Authorization") != "Bearer "+strings.Repeat("x", 32) ||
+		if r.URL.Path != "/api/v1/logs" || r.Header.Get("Authorization") != "Bearer "+strings.Repeat("x", 32) ||
 			r.Header.Get("X-Flixer-Log-Schema") != "1" {
 			t.Error("unexpected request")
 		}
@@ -47,7 +47,7 @@ func TestRetryPreservesIDsAndFlushes(t *testing.T) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		fmt.Fprintf(w, `{"accepted":%d}`, len(batch.Events))
+		fmt.Fprintf(w, `{"data":{"accepted":%d}}`, len(batch.Events))
 	}))
 	defer server.Close()
 	e, err := New(testConfig(server.URL, func(err error) { t.Error(err) }))
@@ -88,7 +88,7 @@ func TestRotateTokenDuringRetry(t *testing.T) {
 			return
 		}
 		second <- r.Header.Get("Authorization")
-		fmt.Fprint(w, `{"accepted":1}`)
+		fmt.Fprint(w, `{"data":{"accepted":1}}`)
 	}))
 	defer server.Close()
 	var releaseOnce sync.Once
@@ -151,7 +151,7 @@ func TestRotateTokenAfterInFlightUnauthorized(t *testing.T) {
 			return
 		}
 		second <- r.Header.Get("Authorization")
-		fmt.Fprint(w, `{"accepted":1}`)
+		fmt.Fprint(w, `{"data":{"accepted":1}}`)
 	}))
 	defer server.Close()
 	var releaseOnce sync.Once
@@ -288,7 +288,7 @@ func TestInvalidEventDoesNotDiscardValidBatchNeighbors(t *testing.T) {
 		for _, event := range batch.Events {
 			accepted = append(accepted, event.EventID)
 		}
-		fmt.Fprintf(w, `{"accepted":%d}`, len(batch.Events))
+		fmt.Fprintf(w, `{"data":{"accepted":%d}}`, len(batch.Events))
 	}))
 	defer server.Close()
 	errorsSeen := make(chan error, 1)
@@ -358,7 +358,7 @@ func TestCircuitBreakerDropsWhileOpenAndRecovers(t *testing.T) {
 			return
 		}
 
-		fmt.Fprint(w, `{"accepted":1}`)
+		fmt.Fprint(w, `{"data":{"accepted":1}}`)
 	}))
 	defer server.Close()
 	errorsSeen := make(chan error, 4)
@@ -429,7 +429,7 @@ func TestSamplingIsDeterministicAndDoesNotCountAsDeliveryFailure(t *testing.T) {
 			return
 		}
 		accepted.Add(int32(len(payload.Events)))
-		fmt.Fprintf(w, `{"accepted":%d}`, len(payload.Events))
+		fmt.Fprintf(w, `{"data":{"accepted":%d}}`, len(payload.Events))
 	}))
 	defer server.Close()
 	config := testConfig(server.URL, func(err error) { t.Error(err) })

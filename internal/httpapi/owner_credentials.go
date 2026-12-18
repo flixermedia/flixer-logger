@@ -88,7 +88,7 @@ func (h *Handler) revokeOwnerCredential(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, "invalid deployment")
 		return
 	}
-	id := strings.TrimPrefix(r.URL.Path, "/api/owner/credentials/")
+	id := strings.TrimPrefix(r.URL.Path, "/api/v1/owner/credentials/")
 	if err := h.registry.RevokeManagement(values[0], id); err != nil {
 		if errors.Is(err, registry.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "credential not found")

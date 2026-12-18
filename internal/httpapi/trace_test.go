@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -48,27 +47,27 @@ func TestTraceEndpointPaginationAndTenantIsolation(t *testing.T) {
 		handler.ServeHTTP(response, req)
 		return response
 	}
-	first := send(query, "/api/logs/trace/trace-1?limit=1")
+	first := send(query, "/api/v1/logs/traces/trace-1?limit=1")
 	var page struct {
 		Events []store.Event `json:"events"`
 		Next   string        `json:"next_cursor"`
 	}
-	if err := json.Unmarshal(first.Body.Bytes(), &page); err != nil || first.Code != http.StatusOK || len(page.Events) != 1 || page.Events[0].EventID != "two" || page.Next == "" {
+	if err := decodeData(first.Body.Bytes(), &page); err != nil || first.Code != http.StatusOK || len(page.Events) != 1 || page.Events[0].EventID != "two" || page.Next == "" {
 		t.Fatalf("first trace page: %d %s %v", first.Code, first.Body.String(), err)
 	}
-	path := "/api/logs/trace/trace-1?limit=1&cursor=" + url.QueryEscape(page.Next)
+	path := "/api/v1/logs/traces/trace-1?limit=1&cursor=" + url.QueryEscape(page.Next)
 	second := send(query, path)
-	if err := json.Unmarshal(second.Body.Bytes(), &page); err != nil || second.Code != http.StatusOK || len(page.Events) != 1 || page.Events[0].EventID != "one" || page.Next != "" {
+	if err := decodeData(second.Body.Bytes(), &page); err != nil || second.Code != http.StatusOK || len(page.Events) != 1 || page.Events[0].EventID != "one" || page.Next != "" {
 		t.Fatalf("second trace page: %d %s %v", second.Code, second.Body.String(), err)
 	}
-	isolated := send(other, "/api/logs/trace/trace-1")
+	isolated := send(other, "/api/v1/logs/traces/trace-1")
 	if isolated.Code != http.StatusOK || strings.Contains(isolated.Body.String(), `"event_id"`) {
 		t.Fatalf("tenant isolation: %d %s", isolated.Code, isolated.Body.String())
 	}
 	if response := send(other, path); response.Code != http.StatusBadRequest {
 		t.Fatalf("cross-tenant cursor: %d", response.Code)
 	}
-	if response := send("", "/api/logs/trace/trace-1"); response.Code != http.StatusUnauthorized {
+	if response := send("", "/api/v1/logs/traces/trace-1"); response.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthorized: %d", response.Code)
 	}
 }

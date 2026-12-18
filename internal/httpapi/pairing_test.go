@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -49,10 +48,10 @@ func TestPairingLifecycleAndConcurrentRedemption(t *testing.T) {
 	now := time.Now()
 	body := fmt.Sprintf(`{"deployment_id":"tenant","expires_at":%q,"management_expiry":%q}`,
 		now.Add(5*time.Minute).UTC().Format(time.RFC3339), now.Add(time.Hour).UTC().Format(time.RFC3339))
-	if response := send(http.MethodPost, "/api/owner/pairings", manager, body); response.Code != http.StatusUnauthorized {
+	if response := send(http.MethodPost, "/api/v1/owner/pairings", manager, body); response.Code != http.StatusUnauthorized {
 		t.Fatalf("tenant created pairing: %d", response.Code)
 	}
-	response := send(http.MethodPost, "/api/owner/pairings", owner, body)
+	response := send(http.MethodPost, "/api/v1/owner/pairings", owner, body)
 	if response.Code != http.StatusCreated {
 		t.Fatalf("create pairing failed: %d %s", response.Code, response.Body.String())
 	}
@@ -60,18 +59,18 @@ func TestPairingLifecycleAndConcurrentRedemption(t *testing.T) {
 		Pairing pairingInfo `json:"pairing"`
 		Token   string      `json:"token"`
 	}
-	if err := json.Unmarshal(response.Body.Bytes(), &issued); err != nil {
+	if err := decodeData(response.Body.Bytes(), &issued); err != nil {
 		t.Fatal(err)
 	}
 	if len(issued.Token) != 43 || issued.Pairing.ID == "" {
 		t.Fatal("invalid pairing")
 	}
-	list := send(http.MethodGet, "/api/owner/pairings?deployment_id=tenant", owner, "")
+	list := send(http.MethodGet, "/api/v1/owner/pairings?deployment_id=tenant", owner, "")
 	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), issued.Pairing.ID) ||
 		strings.Contains(list.Body.String(), issued.Token) || strings.Contains(list.Body.String(), "digest") {
 		t.Fatalf("invalid pairing listing: %d %s", list.Code, list.Body.String())
 	}
-	if response := send(http.MethodDelete, "/api/owner/pairings/"+issued.Pairing.ID+"?deployment_id=other", owner, ""); response.Code != http.StatusNotFound {
+	if response := send(http.MethodDelete, "/api/v1/owner/pairings/"+issued.Pairing.ID+"?deployment_id=other", owner, ""); response.Code != http.StatusNotFound {
 		t.Fatalf("cross-tenant pairing revocation: %d", response.Code)
 	}
 	if err := storage.Close(); err != nil {
@@ -96,7 +95,7 @@ func TestPairingLifecycleAndConcurrentRedemption(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			results <- send(http.MethodPost, "/api/logger/pairings/redeem", "", fmt.Sprintf(`{"token":%q}`, issued.Token))
+			results <- send(http.MethodPost, "/api/v1/pairings/redeem", "", fmt.Sprintf(`{"token":%q}`, issued.Token))
 		}()
 	}
 	wg.Wait()
@@ -112,7 +111,7 @@ func TestPairingLifecycleAndConcurrentRedemption(t *testing.T) {
 				Credential   credentialInfo `json:"credential"`
 				Token        string         `json:"token"`
 			}
-			if err := json.Unmarshal(result.Body.Bytes(), &payload); err != nil {
+			if err := decodeData(result.Body.Bytes(), &payload); err != nil {
 				t.Fatal(err)
 			}
 			if payload.DeploymentID != "tenant" || payload.Credential.Scope != auth.Manage {
@@ -127,10 +126,10 @@ func TestPairingLifecycleAndConcurrentRedemption(t *testing.T) {
 	if success != 1 || managementToken == "" {
 		t.Fatalf("expected one successful redemption, got %d", success)
 	}
-	if response := send(http.MethodGet, "/api/logger/retention", managementToken, ""); response.Code != http.StatusOK {
+	if response := send(http.MethodGet, "/api/v1/admin/retention", managementToken, ""); response.Code != http.StatusOK {
 		t.Fatalf("redeemed management credential rejected: %d", response.Code)
 	}
-	if response := send(http.MethodPost, "/api/logger/pairings/redeem", "", fmt.Sprintf(`{"token":%q}`, issued.Token)); response.Code != http.StatusUnauthorized {
+	if response := send(http.MethodPost, "/api/v1/pairings/redeem", "", fmt.Sprintf(`{"token":%q}`, issued.Token)); response.Code != http.StatusUnauthorized {
 		t.Fatalf("pairing reused: %d", response.Code)
 	}
 	if err := storage.Close(); err != nil {
@@ -148,10 +147,10 @@ func TestPairingLifecycleAndConcurrentRedemption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response := send(http.MethodGet, "/api/logger/retention", managementToken, ""); response.Code != http.StatusOK {
+	if response := send(http.MethodGet, "/api/v1/admin/retention", managementToken, ""); response.Code != http.StatusOK {
 		t.Fatalf("redeemed credential lost on restart: %d", response.Code)
 	}
-	if response := send(http.MethodPost, "/api/logger/pairings/redeem", "", fmt.Sprintf(`{"token":%q}`, issued.Token)); response.Code != http.StatusUnauthorized {
+	if response := send(http.MethodPost, "/api/v1/pairings/redeem", "", fmt.Sprintf(`{"token":%q}`, issued.Token)); response.Code != http.StatusUnauthorized {
 		t.Fatalf("consumed pairing reused after restart: %d", response.Code)
 	}
 }

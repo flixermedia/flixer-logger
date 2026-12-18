@@ -30,7 +30,7 @@ func TestIngestionPolicyRequiresManageAndIsTenantScoped(t *testing.T) {
 		t.Fatal(err)
 	}
 	send := func(method, token, body string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(method, "/api/logger/ingestion-policy", strings.NewReader(body))
+		req := httptest.NewRequest(method, "/api/v1/admin/ingestion-policy", strings.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+token)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)

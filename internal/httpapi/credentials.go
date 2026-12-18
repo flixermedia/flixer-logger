@@ -87,7 +87,7 @@ func (h *Handler) revokeCredential(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "credential registry unavailable")
 		return
 	}
-	id := strings.TrimPrefix(r.URL.Path, "/api/logger/credentials/")
+	id := strings.TrimPrefix(r.URL.Path, "/api/v1/admin/credentials/")
 	if err := h.registry.Revoke(identity.DeploymentID, id); err != nil {
 		if errors.Is(err, registry.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "credential not found")

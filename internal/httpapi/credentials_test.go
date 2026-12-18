@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -43,7 +42,7 @@ func TestIssuedCredentialsPersistAndAreTenantScoped(t *testing.T) {
 		return rec
 	}
 	expiry := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
-	rec := do("POST", "/api/logger/credentials", manager, fmt.Sprintf(`{"scope":"query","expires_at":%q}`, expiry))
+	rec := do("POST", "/api/v1/admin/credentials", manager, fmt.Sprintf(`{"scope":"query","expires_at":%q}`, expiry))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("issue: %d %s", rec.Code, rec.Body.String())
 	}
@@ -51,30 +50,30 @@ func TestIssuedCredentialsPersistAndAreTenantScoped(t *testing.T) {
 		Credential credentialInfo `json:"credential"`
 		Token      string         `json:"token"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &issued); err != nil {
+	if err := decodeData(rec.Body.Bytes(), &issued); err != nil {
 		t.Fatal(err)
 	}
 	if len(issued.Token) < 32 || issued.Credential.ID == "" {
 		t.Fatal("issued credential is missing its ID or token")
 	}
-	if rec := do("GET", "/api/logger/credentials", manager, ""); rec.Code != http.StatusOK ||
+	if rec := do("GET", "/api/v1/admin/credentials", manager, ""); rec.Code != http.StatusOK ||
 		strings.Contains(rec.Body.String(), issued.Token) || strings.Contains(rec.Body.String(), "digest") ||
 		!strings.Contains(rec.Body.String(), issued.Credential.ID) {
 		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := do("GET", "/api/logger/credentials", other, ""); strings.Contains(rec.Body.String(), issued.Credential.ID) {
+	if rec := do("GET", "/api/v1/admin/credentials", other, ""); strings.Contains(rec.Body.String(), issued.Credential.ID) {
 		t.Fatalf("tenant listing leaked credential: %s", rec.Body.String())
 	}
-	if rec := do("DELETE", "/api/logger/credentials/"+issued.Credential.ID, other, ""); rec.Code != http.StatusNotFound {
+	if rec := do("DELETE", "/api/v1/admin/credentials/"+issued.Credential.ID, other, ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("cross-tenant revocation: %d", rec.Code)
 	}
-	if rec := do("GET", "/api/logs", issued.Token, ""); rec.Code != http.StatusOK {
+	if rec := do("GET", "/api/v1/logs", issued.Token, ""); rec.Code != http.StatusOK {
 		t.Fatalf("issued query credential rejected: %d", rec.Code)
 	}
-	if rec := do("GET", "/api/logger/credentials", issued.Token, ""); rec.Code != http.StatusUnauthorized {
+	if rec := do("GET", "/api/v1/admin/credentials", issued.Token, ""); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("query credential can manage: %d", rec.Code)
 	}
-	if rec := do("POST", "/api/logger/credentials", manager, fmt.Sprintf(`{"scope":"manage","expires_at":%q}`, expiry)); rec.Code != http.StatusBadRequest {
+	if rec := do("POST", "/api/v1/admin/credentials", manager, fmt.Sprintf(`{"scope":"manage","expires_at":%q}`, expiry)); rec.Code != http.StatusBadRequest {
 		t.Fatalf("issued manage credential: %d", rec.Code)
 	}
 	if err := storage.Close(); err != nil {
@@ -93,13 +92,13 @@ func TestIssuedCredentialsPersistAndAreTenantScoped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec := do("GET", "/api/logs", issued.Token, ""); rec.Code != http.StatusOK {
+	if rec := do("GET", "/api/v1/logs", issued.Token, ""); rec.Code != http.StatusOK {
 		t.Fatalf("credential did not survive restart: %d", rec.Code)
 	}
-	if rec := do("DELETE", "/api/logger/credentials/"+issued.Credential.ID, manager, ""); rec.Code != http.StatusNoContent {
+	if rec := do("DELETE", "/api/v1/admin/credentials/"+issued.Credential.ID, manager, ""); rec.Code != http.StatusNoContent {
 		t.Fatalf("revoke: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := do("GET", "/api/logs", issued.Token, ""); rec.Code != http.StatusUnauthorized {
+	if rec := do("GET", "/api/v1/logs", issued.Token, ""); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("revoked credential accepted: %d", rec.Code)
 	}
 }

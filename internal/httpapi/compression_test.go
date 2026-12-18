@@ -60,7 +60,7 @@ func TestCompressedIngestion(t *testing.T) {
 		{"unsupported", "br", body, http.StatusUnsupportedMediaType},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodPost, "/api/logs/batch", bytes.NewReader(tc.body))
+			request := httptest.NewRequest(http.MethodPost, "/api/v1/logs", bytes.NewReader(tc.body))
 			request.Header.Set("Authorization", "Bearer "+token)
 			request.Header.Set("Content-Encoding", tc.encoding)
 			response := httptest.NewRecorder()

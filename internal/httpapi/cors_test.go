@@ -28,13 +28,14 @@ func TestBrowserCorsExcludesManagementAndIngestion(t *testing.T) {
 		path    string
 		allowed bool
 	}{
-		{"/api/logs/search", true},
-		{"/api/logs/errors", true},
-		{"/api/logs/stream", true},
-		{"/api/logs/batch", false},
-		{"/api/logger/credentials", false},
-		{"/api/logger/ingestion-policy", false},
-		{"/api/logger/quota", false},
+		{"/api/v1/logs/search", true},
+		{"/api/v1/logs/errors", true},
+		{"/api/v1/logs/stream", true},
+		{"/api/v1/logs", true},
+		{"/api/v1/admin/retention", false},
+		{"/api/v1/admin/credentials", false},
+		{"/api/v1/admin/ingestion-policy", false},
+		{"/api/v1/admin/quota", false},
 	} {
 		req := httptest.NewRequest(http.MethodOptions, tc.path, nil)
 		req.Header.Set("Origin", "https://web.example")
@@ -44,7 +45,7 @@ func TestBrowserCorsExcludesManagementAndIngestion(t *testing.T) {
 			(rec.Code == http.StatusNoContent) != tc.allowed || rec.Header().Get("Access-Control-Allow-Credentials") != "" {
 			t.Fatalf("unexpected CORS response for %s: %d %v", tc.path, rec.Code, rec.Header())
 		}
-		if tc.path == "/api/logs/stream" && !strings.Contains(rec.Header().Get("Access-Control-Allow-Headers"), "Last-Event-ID") {
+		if tc.path == "/api/v1/logs/stream" && !strings.Contains(rec.Header().Get("Access-Control-Allow-Headers"), "Last-Event-ID") {
 			t.Fatal("live replay header is not allowed by CORS")
 		}
 	}

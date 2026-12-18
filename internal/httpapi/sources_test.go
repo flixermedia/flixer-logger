@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -39,7 +38,7 @@ func TestSourceStatsAuthorizationAndIsolation(t *testing.T) {
 	}
 	params := url.Values{"start": {start.Format(time.RFC3339)}, "end": {start.Add(2 * time.Minute).Format(time.RFC3339)}}
 	send := func(token, queryString string) *httptest.ResponseRecorder {
-		request := httptest.NewRequest(http.MethodGet, "/api/logs/sources?"+queryString, nil)
+		request := httptest.NewRequest(http.MethodGet, "/api/v1/logs/sources?"+queryString, nil)
 		request.Header.Set("Authorization", "Bearer "+token)
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)
@@ -59,7 +58,7 @@ func TestSourceStatsAuthorizationAndIsolation(t *testing.T) {
 		var payload struct {
 			Sources []store.SourceCount `json:"sources"`
 		}
-		if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil || response.Code != http.StatusOK || len(payload.Sources) != tc.count {
+		if err := decodeData(response.Body.Bytes(), &payload); err != nil || response.Code != http.StatusOK || len(payload.Sources) != tc.count {
 			t.Fatalf("response: %d %s %v", response.Code, response.Body.String(), err)
 		}
 		if tc.count == 1 && payload.Sources[0] != (store.SourceCount{App: "api", Source: "scanner", Count: 1}) {

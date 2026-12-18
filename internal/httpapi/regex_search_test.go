@@ -49,7 +49,7 @@ func TestRegexSearchHTTP(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req := httptest.NewRequest(http.MethodPost, "/api/logs/search", bytes.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/logs/search", bytes.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+token)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)

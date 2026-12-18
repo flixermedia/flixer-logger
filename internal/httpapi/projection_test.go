@@ -53,7 +53,7 @@ func TestSearchProjection(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request := httptest.NewRequest(http.MethodPost, "/api/logs/search", bytes.NewReader(data))
+		request := httptest.NewRequest(http.MethodPost, "/api/v1/logs/search", bytes.NewReader(data))
 		request.Header.Set("Authorization", "Bearer "+token)
 		recorder := httptest.NewRecorder()
 		handler.ServeHTTP(recorder, request)
@@ -67,7 +67,7 @@ func TestSearchProjection(t *testing.T) {
 		Events []map[string]any `json:"events"`
 		Cursor string           `json:"next_cursor"`
 	}
-	if err := json.Unmarshal(first.Body.Bytes(), &result); err != nil {
+	if err := decodeData(first.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
 	if len(result.Events) != 1 || len(result.Events[0]) != 3 || result.Events[0]["event_id"] == nil ||
@@ -79,7 +79,7 @@ func TestSearchProjection(t *testing.T) {
 	body["projection"] = []string{}
 	second := send(token)
 	result.Events = nil
-	if err := json.Unmarshal(second.Body.Bytes(), &result); err != nil {
+	if err := decodeData(second.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
 	if second.Code != http.StatusOK || len(result.Events) != 1 || len(result.Events[0]) != 1 || result.Events[0]["event_id"] == nil {

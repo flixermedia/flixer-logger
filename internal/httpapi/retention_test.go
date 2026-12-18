@@ -48,7 +48,7 @@ func TestRetentionManagementAuthorizationAndValidation(t *testing.T) {
 		{"GET", other, "", http.StatusOK, `"enabled":false`},
 		{"GET", manager, "", http.StatusOK, `"days":14`},
 	} {
-		request := httptest.NewRequest(tc.method, "/api/logger/retention", strings.NewReader(tc.body))
+		request := httptest.NewRequest(tc.method, "/api/v1/admin/retention", strings.NewReader(tc.body))
 		request.Header.Set("Authorization", "Bearer "+tc.token)
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)

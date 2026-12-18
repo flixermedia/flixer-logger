@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -83,8 +84,26 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set(schemaHeader, "1")
 	if browserReadRoute(r.URL.Path) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
+		allowOrigin := "*"
+		if raw := strings.TrimSpace(os.Getenv("FLIXER_LOGGER_CORS_ORIGINS")); raw != "" {
+			origin := r.Header.Get("Origin")
+			allowOrigin = ""
+			for _, candidate := range strings.Split(raw, ",") {
+				if strings.TrimSpace(candidate) == origin && origin != "" {
+					allowOrigin = origin
+					break
+				}
+			}
+			w.Header().Add("Vary", "Origin")
+		}
+		if allowOrigin != "" {
+			w.Header().Set("Access-Control-Allow-Origin", allowOrigin)
+		}
 		if r.Method == http.MethodOptions {
+			if allowOrigin == "" {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Last-Event-ID")
 			w.Header().Set("Access-Control-Max-Age", "600")
@@ -93,61 +112,61 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch {
-	case r.Method == http.MethodGet && r.URL.Path == "/api/openapi.json":
+	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/openapi.json":
 		if _, err := w.Write(openAPI); err != nil {
 			slog.Error("logger API contract response failed", "error", err)
 		}
-	case r.Method == http.MethodPost && r.URL.Path == "/api/logs/batch":
+	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/logs":
 		h.ingest(w, r)
-	case r.Method == http.MethodPost && r.URL.Path == "/api/logs/clear":
+	case r.Method == http.MethodDelete && r.URL.Path == "/api/v1/logs":
 		h.clearLogs(w, r)
-	case r.Method == http.MethodGet && r.URL.Path == "/api/logs":
+	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/logs":
 		h.query(w, r)
-	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/logs/trace/"):
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/logs/traces/"):
 		h.trace(w, r)
-	case r.Method == http.MethodPost && r.URL.Path == "/api/logs/search":
+	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/logs/search":
 		h.search(w, r)
-	case r.Method == http.MethodGet && r.URL.Path == "/api/logs/stats":
+	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/logs/stats":
 		h.stats(w, r)
-	case r.Method == http.MethodGet && r.URL.Path == "/api/logs/sources":
+	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/logs/sources":
 		h.sources(w, r)
-	case r.Method == http.MethodGet && r.URL.Path == "/api/logs/errors":
+	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/logs/errors":
 		h.errorGroups(w, r)
-	case (r.Method == http.MethodGet || r.Method == http.MethodPut) && r.URL.Path == "/api/logger/retention":
+	case (r.Method == http.MethodGet || r.Method == http.MethodPut) && r.URL.Path == "/api/v1/admin/retention":
 		h.retention(w, r)
-	case (r.Method == http.MethodGet || r.Method == http.MethodPut) && r.URL.Path == "/api/logger/ingestion-policy":
+	case (r.Method == http.MethodGet || r.Method == http.MethodPut) && r.URL.Path == "/api/v1/admin/ingestion-policy":
 		h.ingestionPolicy(w, r)
-	case (r.Method == http.MethodGet || r.Method == http.MethodPut) && r.URL.Path == "/api/logger/quota":
+	case (r.Method == http.MethodGet || r.Method == http.MethodPut) && r.URL.Path == "/api/v1/admin/quota":
 		h.quota(w, r)
-	case (r.Method == http.MethodGet || r.Method == http.MethodPost) && r.URL.Path == "/api/logger/credentials":
+	case (r.Method == http.MethodGet || r.Method == http.MethodPost) && r.URL.Path == "/api/v1/admin/credentials":
 		h.credentials(w, r)
-	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/api/logger/credentials/"):
+	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/api/v1/admin/credentials/"):
 		h.revokeCredential(w, r)
-	case r.Method == http.MethodGet && r.URL.Path == "/api/logs/stream":
+	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/logs/stream":
 		h.stream(w, r)
-	case r.Method == http.MethodGet && r.URL.Path == "/api/health/live":
+	case r.Method == http.MethodGet && r.URL.Path == "/healthz":
 		version := Version
 		if version == "" {
 			version = strings.TrimSpace(sourceVersion) + "-dev"
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "version": version})
-	case r.Method == http.MethodGet && r.URL.Path == "/api/status":
+	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/status":
 		h.status(w, r)
-	case r.Method == http.MethodGet && r.URL.Path == "/api/owner/capacity":
+	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/owner/capacity":
 		h.ownerCapacity(w, r)
-	case (r.Method == http.MethodGet || r.Method == http.MethodPut) && r.URL.Path == "/api/owner/capacity-policy":
+	case (r.Method == http.MethodGet || r.Method == http.MethodPut) && r.URL.Path == "/api/v1/owner/capacity-policy":
 		h.ownerCapacityPolicy(w, r)
-	case (r.Method == http.MethodGet || r.Method == http.MethodPost) && r.URL.Path == "/api/owner/credentials":
+	case (r.Method == http.MethodGet || r.Method == http.MethodPost) && r.URL.Path == "/api/v1/owner/credentials":
 		h.ownerCredentials(w, r)
-	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/api/owner/credentials/"):
+	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/api/v1/owner/credentials/"):
 		h.revokeOwnerCredential(w, r)
-	case (r.Method == http.MethodGet || r.Method == http.MethodPost) && r.URL.Path == "/api/owner/pairings":
+	case (r.Method == http.MethodGet || r.Method == http.MethodPost) && r.URL.Path == "/api/v1/owner/pairings":
 		h.ownerPairings(w, r)
-	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/api/owner/pairings/"):
+	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/api/v1/owner/pairings/"):
 		h.revokePairing(w, r)
-	case r.Method == http.MethodPost && r.URL.Path == "/api/logger/pairings/redeem":
+	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/pairings/redeem":
 		h.redeemPairing(w, r)
-	case r.Method == http.MethodGet && r.URL.Path == "/api/health/ready":
+	case r.Method == http.MethodGet && r.URL.Path == "/readyz":
 		if err := h.store.Ready(); err != nil {
 			slog.Error("logger readiness check failed", "error", err)
 			writeError(w, http.StatusServiceUnavailable, "storage not ready")
@@ -207,11 +226,11 @@ func (h *Handler) status(w http.ResponseWriter, r *http.Request) {
 }
 
 func browserReadRoute(path string) bool {
-	if strings.HasPrefix(path, "/api/logs/trace/") {
+	if strings.HasPrefix(path, "/api/v1/logs/traces/") {
 		return true
 	}
 	switch path {
-	case "/api/logs", "/api/logs/search", "/api/logs/stats", "/api/logs/sources", "/api/logs/errors", "/api/logs/stream":
+	case "/api/v1/logs", "/api/v1/logs/search", "/api/v1/logs/stats", "/api/v1/logs/sources", "/api/v1/logs/errors", "/api/v1/logs/stream":
 		return true
 	default:
 		return false
@@ -224,7 +243,7 @@ func (h *Handler) trace(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	traceID := strings.TrimPrefix(r.URL.Path, "/api/logs/trace/")
+	traceID := strings.TrimPrefix(r.URL.Path, "/api/v1/logs/traces/")
 	limit := 100
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		limit, err = strconv.Atoi(raw)
@@ -566,10 +585,21 @@ func (h *Handler) query(w http.ResponseWriter, r *http.Request) {
 }
 
 func writeError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, map[string]string{"error": message})
+	code := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(message), " ", "_"))
+	writeRawJSON(w, status, map[string]any{
+		"error": map[string]any{
+			"code":    code,
+			"message": message,
+			"details": nil,
+		},
+	})
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
+	writeRawJSON(w, status, map[string]any{"data": value})
+}
+
+func writeRawJSON(w http.ResponseWriter, status int, value any) {
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(value); err != nil {
 		slog.Error("logger response failed", "error", err)

@@ -53,7 +53,7 @@ func TestProducerExportsToRealLogger(t *testing.T) {
 	}()
 	client := &http.Client{Timeout: 2 * time.Second}
 	waitUntil(t, func() bool {
-		resp, err := client.Get(origin + "/api/health/ready")
+		resp, err := client.Get(origin + "/readyz")
 		if err != nil {
 			return false
 		}
@@ -93,21 +93,21 @@ func TestProducerExportsToRealLogger(t *testing.T) {
 		return result
 	}
 	expiry := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
-	invitation := request("/api/owner/pairings", strings.TrimSpace(string(owner)), map[string]any{
+	invitation := request("/api/v1/owner/pairings", strings.TrimSpace(string(owner)), map[string]any{
 		"deployment_id": "integration", "expires_at": time.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339),
 		"management_expiry": expiry,
 	})
-	manage := request("/api/logger/pairings/redeem", "", map[string]any{"token": invitation["token"]})["token"].(string)
+	manage := request("/api/v1/pairings/redeem", "", map[string]any{"token": invitation["token"]})["token"].(string)
 	tokens := make(map[string]string)
 	for _, app := range []string{"flixer-indexer", "flixer-streamer", "flixer-updater"} {
-		tokens[app] = request("/api/logger/credentials", manage, map[string]any{
+		tokens[app] = request("/api/v1/admin/credentials", manage, map[string]any{
 			"scope": "ingest", "app": app, "expires_at": expiry,
 		})["token"].(string)
 	}
-	query := request("/api/logger/credentials", manage, map[string]any{"scope": "query", "expires_at": expiry})["token"].(string)
+	query := request("/api/v1/admin/credentials", manage, map[string]any{"scope": "query", "expires_at": expiry})["token"].(string)
 	secret := strings.Repeat("s", 32)
 	control := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		app := "flixer-" + strings.TrimPrefix(r.URL.Path, "/api/internal/logger/")
+		app := "flixer-" + strings.TrimPrefix(r.URL.Path, "/api/v1/internal/logger/")
 		empty := sha256.Sum256(nil)
 		mac := hmac.New(sha256.New, []byte(secret))
 		fmt.Fprintf(mac, "flixer-indexer:v1:%s:GET:%s:%x", r.Header.Get("X-Indexer-Timestamp"), r.URL.Path, empty)
@@ -126,7 +126,7 @@ func TestProducerExportsToRealLogger(t *testing.T) {
 		logger := slog.New(handler)
 		waitUntil(t, func() bool {
 			logger.Info("real-producer-integration", "application", app)
-			req, _ := http.NewRequest(http.MethodGet, origin+"/api/logs?field=app&value="+app, nil)
+			req, _ := http.NewRequest(http.MethodGet, origin+"/api/v1/logs?field=app&value="+app, nil)
 			req.Header.Set("Authorization", "Bearer "+query)
 			resp, err := client.Do(req)
 			if err != nil {

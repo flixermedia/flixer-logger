@@ -19,7 +19,7 @@ import (
 func TestLoadRetriesWithoutBlockingAndHonorsDisabled(t *testing.T) {
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/sentry/config/logger" {
+		if r.URL.Path != "/api/v1/sentry/config/logger" {
 			t.Errorf("unexpected path: %s", r.URL.Path)
 		}
 		if calls.Add(1) == 1 {

@@ -40,7 +40,7 @@ func TestErrorDetailsAreRedactedAndIndexed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/api/logs/batch", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/logs", bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+ingest)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -51,7 +51,7 @@ func TestErrorDetailsAreRedactedAndIndexed(t *testing.T) {
 		term string
 		has  bool
 	}{{"timeout", true}, {"upstreamerror", true}, {"private", false}} {
-		req = httptest.NewRequest(http.MethodGet, "/api/logs?field=text&value="+tc.term, nil)
+		req = httptest.NewRequest(http.MethodGet, "/api/v1/logs?field=text&value="+tc.term, nil)
 		req.Header.Set("Authorization", "Bearer "+query)
 		rec = httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)

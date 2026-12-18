@@ -145,7 +145,7 @@ func TestGeneratedOwnerAuthenticatesLiveServer(t *testing.T) {
 	var lastStatus string
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		response, err := client.Get(url + "/api/health/ready")
+		response, err := client.Get(url + "/readyz")
 		lastErr = err
 		if err == nil {
 			lastStatus = response.Status
@@ -167,7 +167,7 @@ func TestGeneratedOwnerAuthenticatesLiveServer(t *testing.T) {
 	for _, tc := range []struct {
 		path string
 		code int
-	}{{"/api/owner/capacity", http.StatusOK}, {"/api/status", http.StatusUnauthorized}} {
+	}{{"/api/v1/owner/capacity", http.StatusOK}, {"/api/v1/status", http.StatusUnauthorized}} {
 		request, err := http.NewRequest(http.MethodGet, url+tc.path, nil)
 		if err != nil {
 			t.Fatal(err)

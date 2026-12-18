@@ -41,7 +41,7 @@ func TestClearLogsRequiresManagementAndIsDeploymentScoped(t *testing.T) {
 		t.Fatal(err)
 	}
 	send := func(token string) *httptest.ResponseRecorder {
-		request := httptest.NewRequest(http.MethodPost, "/api/logs/clear", nil)
+		request := httptest.NewRequest(http.MethodDelete, "/api/v1/logs", nil)
 		if token != "" {
 			request.Header.Set("Authorization", "Bearer "+token)
 		}

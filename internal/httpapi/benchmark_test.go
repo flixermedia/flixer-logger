@@ -69,7 +69,7 @@ func benchmarkHTTPBatchIngestion(b *testing.B, batchSize int) {
 					failures <- err
 					return
 				}
-				req, err := http.NewRequest(http.MethodPost, server.URL+"/api/logs/batch", bytes.NewReader(body))
+				req, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/logs", bytes.NewReader(body))
 				if err != nil {
 					failures <- err
 					return
