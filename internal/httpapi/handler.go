@@ -144,7 +144,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.revokeCredential(w, r)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/logs/stream":
 		h.stream(w, r)
-	case r.Method == http.MethodGet && r.URL.Path == "/healthz":
+	case r.Method == http.MethodGet && (r.URL.Path == "/healthz" || r.URL.Path == "/api/health/live"):
 		version := Version
 		if version == "" {
 			version = strings.TrimSpace(sourceVersion) + "-dev"
@@ -166,7 +166,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.revokePairing(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/pairings/redeem":
 		h.redeemPairing(w, r)
-	case r.Method == http.MethodGet && r.URL.Path == "/readyz":
+	case r.Method == http.MethodGet && (r.URL.Path == "/readyz" || r.URL.Path == "/api/health/ready"):
 		if err := h.store.Ready(); err != nil {
 			slog.Error("logger readiness check failed", "error", err)
 			writeError(w, http.StatusServiceUnavailable, "storage not ready")
