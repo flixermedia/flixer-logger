@@ -64,6 +64,8 @@ func (s *Store) autoTrimAllLocked(preferredDeployment string) error {
 	}
 
 	var trimmedBytes uint64
+	var sinceCompact uint64
+	const compactEveryBytes = 256 << 20
 	trimmedEvents := 0
 	for _, deployment := range deployments {
 		for trimmedBytes < excess {
@@ -73,6 +75,11 @@ func (s *Store) autoTrimAllLocked(preferredDeployment string) error {
 			}
 			trimmedEvents += deleted
 			trimmedBytes += bytesFreed
+			sinceCompact += bytesFreed
+			if sinceCompact >= compactEveryBytes {
+				s.compactLogRangesLocked()
+				sinceCompact = 0
+			}
 			if deleted < autoTrimBatchSize {
 				break
 			}
@@ -82,7 +89,7 @@ func (s *Store) autoTrimAllLocked(preferredDeployment string) error {
 		}
 	}
 
-	if trimmedEvents > 0 || dbBytes > maxBytes {
+	if sinceCompact > 0 || (trimmedEvents == 0 && dbBytes > maxBytes) {
 		s.compactLogRangesLocked()
 	}
 	return nil
