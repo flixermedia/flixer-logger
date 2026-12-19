@@ -147,6 +147,11 @@ func run(ctx context.Context, args []string) error {
 		resolvedMaxBytes = parsed
 	}
 	storage.SetAutoTrimLimit(resolvedMaxBytes)
+	go func() {
+		if err := storage.TrimToLimit(); err != nil {
+			slog.Warn("startup auto-trim failed", "error", err)
+		}
+	}()
 	credentials, err := registry.New(storage, bootstrap)
 	if err != nil {
 		return fmt.Errorf("initialize credential registry: %w", err)

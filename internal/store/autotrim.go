@@ -1,14 +1,16 @@
 package store
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/cockroachdb/pebble"
 )
 
-const autoTrimBatchSize = 500
+const autoTrimBatchSize = 2000
 
 // SetAutoTrimLimit configures an automatic size cap (in bytes) above which
 // oldest log events are deleted on ingestion and Pebble ranges are compacted.
@@ -26,44 +28,119 @@ func (s *Store) AutoTrimLimit() uint64 {
 	return s.autoTrimMaxBytes
 }
 
-func (s *Store) autoTrimLocked(deployment string) error {
+// TrimToLimit trims oldest events across all deployments until usage and disk space
+// are within the configured autoTrimMaxBytes limit.
+func (s *Store) TrimToLimit() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.autoTrimAllLocked("")
+}
+
+func (s *Store) autoTrimLocked(preferredDeployment string) error {
+	return s.autoTrimAllLocked(preferredDeployment)
+}
+
+func (s *Store) autoTrimAllLocked(preferredDeployment string) error {
 	maxBytes := s.autoTrimMaxBytes
 	if maxBytes == 0 {
 		return nil
 	}
-	usage, err := s.LogicalUsage(deployment)
+	deployments, totalUsage, err := s.totalLogicalUsageLocked(preferredDeployment)
 	if err != nil {
 		return err
 	}
 	dbBytes := s.db.Metrics().DiskSpaceUsage()
-	if dbBytes <= maxBytes && usage <= maxBytes {
+	if dbBytes <= maxBytes && totalUsage <= maxBytes {
 		return nil
 	}
+
 	target := maxBytes * 85 / 100
 	var excess uint64
 	if dbBytes > target {
 		excess = dbBytes - target
 	}
-	if usage > target && usage-target > excess {
-		excess = usage - target
+	if totalUsage > target && totalUsage-target > excess {
+		excess = totalUsage - target
 	}
+
 	var trimmedBytes uint64
 	trimmedEvents := 0
-	for i := 0; i < 20 && trimmedBytes < excess; i++ {
-		deleted, bytesFreed, err := s.deleteOldestLocked(deployment, autoTrimBatchSize)
-		if err != nil {
-			return err
+	for _, deployment := range deployments {
+		for trimmedBytes < excess {
+			deleted, bytesFreed, err := s.deleteOldestLocked(deployment, autoTrimBatchSize)
+			if err != nil {
+				return err
+			}
+			trimmedEvents += deleted
+			trimmedBytes += bytesFreed
+			if deleted < autoTrimBatchSize {
+				break
+			}
 		}
-		trimmedEvents += deleted
-		trimmedBytes += bytesFreed
-		if deleted < autoTrimBatchSize {
+		if trimmedBytes >= excess {
 			break
 		}
 	}
-	if trimmedEvents > 0 {
+
+	if trimmedEvents > 0 || dbBytes > maxBytes {
 		s.compactLogRangesLocked()
 	}
 	return nil
+}
+
+func (s *Store) totalLogicalUsageLocked(preferred string) ([]string, uint64, error) {
+	seen := make(map[string]struct{})
+	var deployments []string
+	var total uint64
+
+	add := func(dep string) error {
+		if dep == "" {
+			return nil
+		}
+		if _, ok := seen[dep]; ok {
+			return nil
+		}
+		seen[dep] = struct{}{}
+		deployments = append(deployments, dep)
+		u, err := s.LogicalUsage(dep)
+		if err != nil {
+			return err
+		}
+		total += u
+		return nil
+	}
+
+	if err := add(preferred); err != nil {
+		return nil, 0, err
+	}
+
+	iter, err := s.db.NewIter(&pebble.IterOptions{LowerBound: []byte("events/"), UpperBound: []byte("events0")})
+	if err != nil {
+		return nil, 0, err
+	}
+	defer iter.Close()
+	for valid := iter.First(); valid; {
+		key := string(iter.Key())
+		rest := strings.TrimPrefix(key, "events/")
+		slash := strings.IndexByte(rest, '/')
+		if slash <= 0 {
+			valid = iter.Next()
+			continue
+		}
+		encoded := rest[:slash]
+		rawDep, decErr := base64.RawURLEncoding.DecodeString(encoded)
+		if decErr == nil {
+			if err := add(string(rawDep)); err != nil {
+				return nil, 0, err
+			}
+		}
+		// Jump directly past this deployment's prefix so scanning is O(deployments).
+		valid = iter.SeekGE([]byte("events/" + encoded + "0"))
+	}
+	if err := iter.Error(); err != nil {
+		return nil, 0, err
+	}
+	return deployments, total, nil
 }
 
 func (s *Store) deleteOldestLocked(deployment string, limit int) (int, uint64, error) {

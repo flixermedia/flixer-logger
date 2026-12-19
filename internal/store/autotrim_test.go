@@ -64,3 +64,52 @@ func TestAutoTrimClearsOldestLogsWithoutSchedule(t *testing.T) {
 		}
 	}
 }
+
+func TestTrimToLimitTrimsAcrossAllDeployments(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	defer s.Close()
+
+	base := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	mk := func(id string) Event {
+		return Event{
+			SchemaVersion: 1,
+			EventID:       id,
+			Time:          base,
+			Level:         "info",
+			InstanceID:    "inst-1",
+			App:           "flixer",
+			Message:       strings.Repeat("y", 256),
+		}
+	}
+
+	if _, err := s.PutBatch("dep-old", []Event{mk("old-1"), mk("old-2")}); err != nil {
+		t.Fatalf("put dep-old: %v", err)
+	}
+	if _, err := s.PutBatch("dep-new", []Event{mk("new-1")}); err != nil {
+		t.Fatalf("put dep-new: %v", err)
+	}
+	oneUsage, err := s.LogicalUsage("dep-new")
+	if err != nil {
+		t.Fatalf("usage: %v", err)
+	}
+
+	s.SetAutoTrimLimit(oneUsage)
+	if err := s.TrimToLimit(); err != nil {
+		t.Fatalf("TrimToLimit: %v", err)
+	}
+
+	oldUsage, err := s.LogicalUsage("dep-old")
+	if err != nil {
+		t.Fatalf("old usage: %v", err)
+	}
+	newUsage, err := s.LogicalUsage("dep-new")
+	if err != nil {
+		t.Fatalf("new usage: %v", err)
+	}
+	if oldUsage+newUsage > oneUsage {
+		t.Fatalf("expected combined usage <= %d, got %d", oneUsage, oldUsage+newUsage)
+	}
+}
